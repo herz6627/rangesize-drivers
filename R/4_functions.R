@@ -9,9 +9,8 @@ big_func <- function(dat,
   
   # make directory 
   dir_out <- paste0(dir_out, file_name, "/")
-  
   # create directories if not already present
-  dir.create(dir_out)
+  dir.create(dir_out, recursive=TRUE) # recursive= TRUE allows the command to make multiple folders if needed
   dir.create(file.path(dir_out, "sp-colonization"))
   dir.create(file.path(dir_out, "sp-cc-change"))
   dir.create(file.path(dir_out, "sp-extinction"))

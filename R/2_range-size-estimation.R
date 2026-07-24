@@ -18,6 +18,7 @@ head(konzaSp) # (first few rows are pretty empty)
 
 source("./R/func_mcp-sh.R") # modified version of adehabitatHR::mcp
 
+
 # Begin code --------------------------------------------------------------
 # rename columns to not include spaces
 names(konzaSp)<-gsub("\\s","_",names(konzaSp))
@@ -79,6 +80,20 @@ for (i in 1:length(packages_needed)){
 for (i in 1:length(packages_needed)){
   library( packages_needed[i], character.only = TRUE)
 }
+get_utm_crs <- function(lon, lat) {
+  # Calculate UTM zone
+  zone <- floor((lon + 180) / 6) + 1
+  
+  # Determine hemisphere and EPSG code base
+  # Northern hemisphere: EPSG 326xx, Southern hemisphere: EPSG 327xx
+  hemisphere <- ifelse(lat >= 0, "north", "south")
+  epsg <- ifelse(lat >= 0, 32600 + zone, 32700 + zone)
+  
+  # Create proj4 string
+  proj_str <- paste0("+proj=utm +zone=", zone, " +", hemisphere, " +datum=WGS84 +units=m +no_defs")
+  
+  return(paste0("EPSG:", epsg))
+}
 
 
 # load data---- 
@@ -94,7 +109,7 @@ good_species <- rep(NA, length(sn_cap))
 land <- rnaturalearth::ne_countries(returnclass = "sf", continent = c("North America", "South America")) %>%
   st_union()
 all_areas <- as.data.frame(matrix(NA, nrow=length(sn_cap), ncol= 2))
-for (i in 40:length(sn_cap)){
+for (i in 1:length(sn_cap)){
     # code that runs in both parallel & not 
     good_species_i <- TRUE
     
@@ -132,9 +147,12 @@ for (i in 40:length(sn_cap)){
         output_file <- file.path("./output", paste0("2_",gsub(" ", "_", sn_cap[i]), ".csv"))
         # write.csv(d, file = output_file, row.names = FALSE) # you do not actually need to write the coordinates to the file, and this uses memory and time
         
+        
         land_points_i <- land_points_i %>%
           st_transform(crs = "+proj=longlat +datum=WGS84 +no_defs +ellps=WGS84")  # just in case
-
+       land_points_i <- land_points_i %>%
+         st_transform(crs = get_utm_crs(lon=mean(st_coordinates(land_points_i)[,1]), lat=mean(st_coordinates(land_points_i)[,2]) ))  # transform to projected; mcp now requires this
+       
         all_areas[i,] <- mcp(as(land_points_i, "Spatial"), percent = 99, unin = "m", unout = "km2")@data
       }
 
@@ -142,7 +160,18 @@ for (i in 40:length(sn_cap)){
 }
 
 }
-write.csv(good_species, file= "./output/2_good_species.csv")
+good_species[which(all_areas$V1 == "Euphorbia spp.")] <- FALSE
+good_species[which(is.na(all_areas$V1))] <- FALSE
+good_species[which(all_areas$V1 == "Cyperus x mesochorus")] <- FALSE
+good_species[which(all_areas$V1 == "Lespedeza × manniana")] <- FALSE
+good_species_names <- all_areas$V1[good_species] # gives the names of all the "good species" used in subsequent analyses (monospecific, enough records, etc.)
+
+all_areas <- all_areas[-which(all_areas$V1 == "Euphorbia spp."),]
+all_areas <- all_areas[!is.na(all_areas$V1),]
+all_areas <- all_areas[-which(all_areas$V1 == "Cyperus x mesochorus"),] # removing hybrid now
+all_areas <- all_areas[-which(all_areas$V1 == "Lespedeza × manniana"),] # removing hybrid now
+
+write.csv(good_species_names, file= "./output/2_good_species.csv")
 write.csv(all_areas, file= "./output/2_range-size-df.csv")
 
 

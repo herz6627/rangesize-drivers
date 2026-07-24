@@ -4,10 +4,9 @@
 library(tidyverse)
 
 # load files --------------------------------------------------------------
-range_sizes <- read_csv("./output/2_range-size-df.csv") %>% # range sizes
-  rename(species = sp,
-         range_est = area) %>% 
-  select(!range_size_class) # extra info
+range_sizes <- read_csv("./output/2_range-size-df.csv")[,2:3] %>% # range sizes
+  rename(species = "V1",
+         range_est = "V2") 
 
 # grasshopper network ---
 # welti et al. 2018 data
@@ -59,7 +58,7 @@ names(pl_gh_links) <- str_to_sentence(names(pl_gh_links)) # format species names
 
 
 
-# Begin -------------------------------------------------------------------
+# Begin matching grasshopper and plant data-------------------------------------------------------------------
 
 ## correlation between links and range size --------------------------------
 pl_gh_links <- pl_gh_links %>%
@@ -74,22 +73,23 @@ pl_gh_links <- pl_gh_links %>%
   )) %>% 
   left_join(range_sizes) %>% 
   filter(gh_links != 0) # dont care about the sp that gh dont eat
+
+range_sizes$genus <- sub(" .*", "", range_sizes$species)
 temp1 <- range_sizes %>% #filter data to just species and range size
-  separate(species, c("genus", "epithet"), remove = F) %>% 
   distinct() %>% 
   filter(genus %in% unique(pl_gh_links$genus)) %>%  # filter genera to those found in grasshoppers
-  left_join(select(pl_gh_links, species, gh_links, id_level))
+  left_join(dplyr::select(pl_gh_links, species, gh_links, id_level))
 temp2 <- temp1 %>% # add link data for genus level observations
   filter(is.na(gh_links)) %>% # filter to species missing link data
-  select(-c(gh_links, id_level)) %>% 
-  left_join(select(
+  dplyr::select(-c(gh_links, id_level)) %>% 
+  left_join(dplyr::select(
     filter(pl_gh_links, epithet == "spp") # filter to only those observations at the genus level
     , genus, gh_links, id_level), by = "genus") %>%  # NOTE there may be discrepancies due to multiple genus matches
   filter(!is.na(gh_links)) # filter to species *not* missing link data
 range_gh_dat <- temp1 %>% # combine data
   filter(!is.na(gh_links)) %>% # filter to species *not* missing link data
-  bind_rows(temp2) %>%  # add to first table
-  filter(epithet != "x") # remove hybrids
+  bind_rows(temp2)  # add to first table
+
 
 
 # model selection
@@ -100,17 +100,21 @@ DHARMa::simulateResiduals(fittedModel = mod, plot = T) # check model fit
 summary(MuMIn::get.models(dredge_out, 1)[[1]]) # best model
 
 # with summary stats
-MuMIn::dredge(mod, m.lim = c(NA, 1), extra = list(
-  "R^2", "*" = function(x) {
-    s <- summary(x)
-    c(Rsq = s$r.squared, adjRsq = s$adj.r.squared,
-      F = s$fstatistic[[1]])
+MuMIn::dredge(mod, m.lim = c(NA, 1))
+              
+              # , extra = list(
+#  "R^2", "*" = function(x) {
+ #   s <- summary(x)
+  #  c(Rsq = s$r.squared, adjRsq = s$adj.r.squared,
+  #    F = s$fstatistic[[1]]) # this function is no longer working for some reason; I removed it
     
-  })
-)
+ # })
+#)
 
 
 # graph -------------------------------
+library(ggplot2)
+library(dplyr)
 theme_pretty <- theme_set(
   theme_light()
 )
@@ -127,7 +131,7 @@ range_gh_dat %>%
   geom_smooth(method = lm, se = FALSE) +
   theme_pretty +
   # labs(x = "Plant range size, log", y = "Number consumer grasshopper species, log")
-  labs(x = expression(paste("Plant range size * ", 10^7, " ", km^2)), y = "Number consumer grasshopper species, log")
+  labs(x = expression(paste("Plant range size * ", 10^7, " ", km^2)), y = "Log of the number of grasshopper enemies")
 ggsave("./figs/3_gh-range-correlation.png", units = "in", width = 4, height = 4) # save
 
 

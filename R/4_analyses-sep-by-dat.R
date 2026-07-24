@@ -137,64 +137,69 @@ dat <- dat %>%
 sp <- unique(dat$species) # get available species
 
 ### initiate -----------------------------------------------------------
-# using all data
-big_func(dat, file_name = "all", model_selection = model_selection)
-
-# trimming to just species eaten by grasshoppers
-# campbell data
-dat_gh <- dat %>% 
-  filter(species %in% grasshopper_dat_campbell$species)
-big_func(dat = dat_gh, file_name = "gh-campbell", model_selection = model_selection)
-# mulkern data
-dat_gh <- dat %>% 
-  filter(species %in% grasshopper_dat_mulkern$species)
-big_func(dat = dat_gh, file_name = "gh-mulkern", model_selection = model_selection)
-# welti data
-dat_gh <- dat %>% 
-  filter(species %in% grasshopper_dat_welti$species)
-big_func(dat = dat_gh, file_name = "gh-welti", model_selection = model_selection)
-# all gh consumed species
-dat_gh <- dat %>% 
-  filter(species %in% unique(c(grasshopper_dat_welti$species, grasshopper_dat_mulkern$species, grasshopper_dat_campbell$species)))
-big_func(dat = dat_gh, file_name = "gh", model_selection = model_selection)
+# # using all data
+# big_func(dat, file_name = "all", model_selection = model_selection)
+# 
+# # trimming to just species eaten by grasshoppers
+# # campbell data
+# dat_gh <- dat %>% 
+#   filter(species %in% grasshopper_dat_campbell$species)
+# big_func(dat = dat_gh, file_name = "gh-campbell", model_selection = model_selection)
+# # mulkern data
+# dat_gh <- dat %>% 
+#   filter(species %in% grasshopper_dat_mulkern$species)
+# big_func(dat = dat_gh, file_name = "gh-mulkern", model_selection = model_selection)
+# # welti data
+# dat_gh <- dat %>% 
+#   filter(species %in% grasshopper_dat_welti$species)
+# big_func(dat = dat_gh, file_name = "gh-welti", model_selection = model_selection)
+# # all gh consumed species
+# dat_gh <- dat %>% 
+#   filter(species %in% unique(c(grasshopper_dat_welti$species, grasshopper_dat_mulkern$species, grasshopper_dat_campbell$species)))
+# big_func(dat = dat_gh, file_name = "gh", model_selection = model_selection)
 
 
 # Adding bison:gh ---------------------------------------------------------
 # using all data
-big_func(dat, file_name = "all-with-bison-GH-interaction", param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"), model_selection = model_selection)
+big_func(dat, file_name = "all-with-bison-GH-interaction", 
+         param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"), model_selection = model_selection)
+# when making graphs, this is the dataset you will use for abiotic variables & bison/grasses only (b/c subsetting for grasses occurs in code 5)
+
 # grasshopper subsets
-# campbell data
-dat_gh <- dat %>% 
-  filter(species %in% grasshopper_dat_campbell$species)
-big_func(dat = dat_gh, file_name = "gh-campbell-with-bison-GH-interaction", model_selection = model_selection, param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"))
-# mulkern data
-dat_gh <- dat %>% 
-  filter(species %in% grasshopper_dat_mulkern$species)
-big_func(dat = dat_gh, file_name = "gh-mulkern-with-bison-GH-interaction", model_selection = model_selection, param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"))
-# welti data
-dat_gh <- dat %>% 
-  filter(species %in% grasshopper_dat_welti$species)
-big_func(dat = dat_gh, file_name = "gh-welti-with-bison-GH-interaction", model_selection = model_selection, param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"))
+# # campbell data
+# dat_gh <- dat %>% 
+#   filter(species %in% grasshopper_dat_campbell$species)
+# big_func(dat = dat_gh, file_name = "gh-campbell-with-bison-GH-interaction", model_selection = model_selection, param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"))
+# # mulkern data
+# dat_gh <- dat %>% 
+#   filter(species %in% grasshopper_dat_mulkern$species)
+# big_func(dat = dat_gh, file_name = "gh-mulkern-with-bison-GH-interaction", model_selection = model_selection, param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"))
+# # welti data
+# dat_gh <- dat %>% 
+#   filter(species %in% grasshopper_dat_welti$species)
+# big_func(dat = dat_gh, file_name = "gh-welti-with-bison-GH-interaction", model_selection = model_selection, param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"))
+
 # all gh consumed species
 dat_gh <- dat %>% 
   filter(species %in% unique(c(grasshopper_dat_welti$species, grasshopper_dat_mulkern$species, grasshopper_dat_campbell$species)))
-big_func(dat = dat_gh, file_name = "gh-with-bison-GH-interaction", model_selection = model_selection, param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"))
-
-
+big_func(dat = dat_gh, file_name = "gh-with-bison-GH-interaction",
+         model_selection = model_selection, 
+         param = c("bison + spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri + bison:n_grasshop"))
+# when making graphs, this is the dataset you will use with grasshopper response variable(s)
 
 # Running bison and GH datasets separately --------------------------------
 
-# run a model with just bison (no GH) coeff
-big_func(dat, file_name = "all-just-bison-coeff-no-GH", param = c("bison + spei + years_since_last_burn + fri"), model_selection = model_selection)
-
-# grasshoppers without bison present
-dat_temp <- dat %>% 
-  filter(bison == 0)
-big_func(dat_temp, file_name = "all-just-GH-coeff-no-bison", param = c("spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri"), model_selection = model_selection)
-# grasshoppers with bison present
-dat_temp <- dat %>% 
-  filter(bison == 1)
-big_func(dat_temp, file_name = "all-just-GH-coeff-yes-bison", param = c("spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri"), model_selection = model_selection)
+# # run a model with just bison (no GH) coeff
+# big_func(dat, file_name = "all-just-bison-coeff-no-GH", param = c("bison + spei + years_since_last_burn + fri"), model_selection = model_selection)
+# 
+# # grasshoppers without bison present
+# dat_temp <- dat %>% 
+#   filter(bison == 0)
+# big_func(dat_temp, file_name = "all-just-GH-coeff-no-bison", param = c("spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri"), model_selection = model_selection)
+# # grasshoppers with bison present
+# dat_temp <- dat %>% 
+#   filter(bison == 1)
+# big_func(dat_temp, file_name = "all-just-GH-coeff-yes-bison", param = c("spei + n_grasshop + n_grasshop_previous + years_since_last_burn + fri"), model_selection = model_selection)
 
 
 # odds and ends -----------------------------------------------------------

@@ -10,9 +10,9 @@ library(tidyverse)
 # Load files --------------------------------------------------------------
 # range size information
 ranges <- read_csv("./output/2_range-size-df.csv") %>% 
-  select(!range_size_class) %>% 
-  rename(species = sp,
-         range_size = area) %>% 
+  #select(!range_size_class) %>% 
+  rename(species = V1,
+         range_size = V2) %>% 
   mutate(range_size = range_size/10^7)
 # plant info
 # http://lter.konza.ksu.edu/content/pps01-konza-prairie-plant-species-list
@@ -230,13 +230,119 @@ dat <- col_dat %>%
 # plot_coefficients(dat, filterXL = TRUE, coeff_type = "all")
 # ggsave("./figs/5_coeff-values-log.png", height = 3, width = 6)
 
-# primary coeffs
-plot_coefficients(dat, filterXL = TRUE, coeff_type = "primary")
-ggsave("./figs/5_coeff-values-log-primary.png", height = 3, width = 4)
+# # primary coeffs
+# plot_coefficients(dat, filterXL = TRUE, coeff_type = "primary")
+# ggsave("./figs/5_coeff-values-log-primary.png", height = 3, width = 4)
+# 
+# # secondary coeffs
+# plot_coefficients(dat, filterXL = TRUE, coeff_type = "secondary")
+# ggsave("./figs/5_coeff-values-log-secondary.png", height = 3, width = 6)
 
-# secondary coeffs
-plot_coefficients(dat, filterXL = TRUE, coeff_type = "secondary")
-ggsave("./figs/5_coeff-values-log-secondary.png", height = 3, width = 6)
+grasshopper_dat_welti <- read_csv("./output/3_range-gh-dat.csv")
+
+# Campbell 1974 grasshopper diet data
+grasshopper_dat_campbell <-
+  read_csv("./data/grasshopperDiets/Campbell ghopdiets.csv") %>%
+  dplyr::select(1) %>%
+  rename(species = ...1) %>%
+  separate_wider_delim(species, delim = " ", names = c("genus", "epithet", NA), too_few = "align_start") %>%  # split columns, removing variety names
+  mutate(epithet = case_when(epithet == "sp." ~ "spp.",
+                             is.na(epithet) ~ "spp.", # fill in blank epithets with spp.
+                             TRUE ~ epithet)) %>%
+  unite(species, genus, epithet, remove = F, na.rm = T, sep = " ") # combine genus and epithet, now cleaned
+# North Dakota Agricultural Experiment Station (Fargo) & Mulkern, G. B. (1969). Food habits and preferences of grassland grasshoppers of the north central Great Plains. Agricultural Experiment Station, North Dakota State University.
+grasshopper_dat_mulkern <-
+  read_csv("./data/grasshopperDiets/mulkern ghop diets.csv") %>%
+  dplyr::select(1) %>% # just want species names
+  rename(species = ...1) %>%
+  separate_wider_delim(species, delim = " ", names = c("genus", "epithet", NA), too_few = "align_start") %>%  # split columns, removing variety names
+  mutate(epithet = case_when(epithet == "sp." ~ "spp.", # clean up epithets
+                             TRUE ~ epithet)) %>%
+  unite(species, genus, epithet, remove = F, na.rm = T, sep = " ") # combine genus and epithet, now cleaned
+
+
+all <- dat
+grasses.only <- dat %>% filter(dat$species %in% unique(sp_info$species [which(sp_info$growthform== "g")]))
+consumed.gh <- dat %>% 
+  filter(species %in% unique(c(grasshopper_dat_welti$species, grasshopper_dat_mulkern$species, grasshopper_dat_campbell$species)))
+data_list <- list("all" = all,"all" = all,"all" = all,"grasses.only"= grasses.only, "consumed.gh"= consumed.gh)
+df <- stack(data_list)
+colnames(df) <- c("val", "src")
+ggplot(df, aes(x = src, y = val, fill = src)) + geom_violin()
+
+install.packages("vioplot")
+library(vioplot)
+
+v1 <- all$val[which(all$mod == "colonization" & all$var == "spei")]
+v2 <- all$val[which(all$mod == "colonization" & all$var == "years_since_last_burn")]
+v3 <- all$val[which(all$mod == "colonization" & all$var == "fri")]
+v4 <- grasses.only$val[which(grasses.only$mod == "colonization" & grasses.only$var == "bison1")]
+v5 <- consumed.gh$val[which(consumed.gh$mod == "colonization" & consumed.gh$var == "n_grasshop")]
+par(mar= c(12, 6.1, 2.1, 2.1))
+layout(matrix(1:3, ncol = 3), widths = c(1.2, 1,1))
+
+plot(0:1,0:1,type="n",xlim=c(0.5,5.5),ylim=c(-10, 4),
+     axes=FALSE,ann=FALSE)
+vioplot(v1, v2, v3, v4, v5, add=TRUE,col = adjustcolor("gray", alpha.f = 0.7))
+axis(side=1,at=1:5,labels=c("Climate", "Time since fire", "Burn interval", "Bison", "Grasshopper"), las=2, cex.axis= 1.5)
+axis(side=2,at=seq(-10, 4, length.out= 8),labels=seq(-10, 4, length.out= 8), cex.axis= 1.5)
+stripchart(list(v1, v2, v3, v4, v5),
+           vertical = TRUE,
+           method = "jitter",     # Spreads points out sideways so they don't stack vertically
+           jitter = 0.3,          # Controls how wide the points spread inside the violin
+           add = TRUE,            # Draws directly on top of the existing vioplot
+           pch = 16,              # Solid circle point style
+           col= adjustcolor("black",alpha.f = 0.3),      # Color of the points
+           cex = 0.6)    
+mtext( "Effect type", side= 1, line=10.5, cex= 1.5)
+mtext("Effect size", side= 2, line=3, cex= 1.5)
+legend (0, 4.5, "A", bty="n", cex=1.5)
+
+par(mar= c(12, 2.1, 2.1, 2.1))
+
+v1 <- all$val[which(all$mod == "midpoint_change" & all$var == "spei")]
+v2 <- all$val[which(all$mod == "midpoint_change" & all$var == "years_since_last_burn")]
+v3 <- all$val[which(all$mod == "midpoint_change" & all$var == "fri")]
+v4 <- grasses.only$val[which(grasses.only$mod == "midpoint_change" & grasses.only$var == "bison1")]
+v5 <- consumed.gh$val[which(consumed.gh$mod == "midpoint_change" & consumed.gh$var == "n_grasshop")]
+plot(0:1,0:1,type="n",xlim=c(0.5,5.5),ylim=c(-10, 4),
+     axes=FALSE,ann=FALSE)
+vioplot(v1, v2, v3, v4, v5, add=TRUE,col = adjustcolor("gray", alpha.f = 0.7))
+axis(side=1,at=1:5,labels=c("Climate", "Time since fire", "Burn interval", "Bison", "Grasshopper"), las=2 ,cex.axis= 1.5)
+axis(side=2,at=seq(-10, 4, length.out= 8),labels=seq(-10, 4, length.out= 8), cex.axis= 1.5)
+stripchart(list(v1, v2, v3, v4, v5),
+           vertical = TRUE,
+           method = "jitter",     # Spreads points out sideways so they don't stack vertically
+           jitter = 0.3,          # Controls how wide the points spread inside the violin
+           add = TRUE,            # Draws directly on top of the existing vioplot
+           pch = 16,              # Solid circle point style
+           col= adjustcolor("black",alpha.f = 0.3),      # Color of the points
+           cex = 0.6)    
+mtext( "Effect type", side= 1, line=10.5, cex= 1.5)
+legend (0, 4.5, "B", bty="n", cex=1.5)
+
+par(mar= c(12, 2.1, 2.1, 2.1))
+
+v1 <- all$val[which(all$mod == "extinction" & all$var == "spei")]
+v2 <- all$val[which(all$mod == "extinction" & all$var == "years_since_last_burn")]
+v3 <- all$val[which(all$mod == "extinction" & all$var == "fri")]
+v4 <- grasses.only$val[which(grasses.only$mod == "extinction" & grasses.only$var == "bison1")]
+v5 <- consumed.gh$val[which(consumed.gh$mod == "extinction" & consumed.gh$var == "n_grasshop")]
+plot(0:1,0:1,type="n",xlim=c(0.5,5.5),ylim=c(-10, 4),
+     axes=FALSE,ann=FALSE)
+vioplot(v1, v2, v3, v4, v5, add=TRUE,col = adjustcolor("gray", alpha.f = 0.7))
+axis(side=1,at=1:5,labels=c("Climate", "Time since fire", "Burn interval", "Bison", "Grasshopper"), las=2, cex.axis= 1.5)
+axis(side=2,at=seq(-10, 4, length.out= 8),labels=seq(-10, 4, length.out= 8), cex.axis= 1.5)
+stripchart(list(v1, v2, v3, v4, v5),
+           vertical = TRUE,
+           method = "jitter",     # Spreads points out sideways so they don't stack vertically
+           jitter = 0.3,          # Controls how wide the points spread inside the violin
+           add = TRUE,            # Draws directly on top of the existing vioplot
+           pch = 16,              # Solid circle point style
+           col= adjustcolor("black",alpha.f = 0.3),      # Color of the points
+           cex = 0.6)    
+mtext( "Effect type", side= 1, line=10.5, cex= 1.5)
+legend (0, 4.5, "C", bty="n", cex=1.5)
 
 
 # models and model testing using absolute values of coefficients and log transformation ----------------------------------
@@ -321,8 +427,6 @@ dev.off()
 # which models have range size as a predictor?
 res <- get_sig_coeffs(col_mod_test_abs, cc_mod_test_abs, ext_mod_test_abs)
 res
-
-
 
 # plot
 # get linear model predictions

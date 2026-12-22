@@ -31,7 +31,7 @@ burn_dat <-
   group_by(grp = cumsum(not_burned == 0)) %>% # group based on when the least time it was burned. needed for next row
   mutate(years_since_last_burn = cumsum(not_burned)) %>% 
   ungroup() %>% 
-  select(!grp) %>%  # remove extra column
+  dplyr::select(!grp) %>%  # remove extra column
   mutate(watershed = case_when(watershed == "1d" ~ "001d", # rename watersheds to match pvc
                                watershed == "2c" ~ "002c",
                                watershed == "2d"~ "002d",
@@ -68,7 +68,7 @@ burn_dat <-
                                watershed ==  "c3sb" ~ "c3sb",
                                watershed ==  "c3sc" ~ "c3sc",
                                TRUE ~ watershed)) %>% 
-  select(watershed, year, burned, not_burned, years_since_last_burn) %>% 
+  dplyr::select(watershed, year, burned, not_burned, years_since_last_burn) %>% 
   distinct() # remove duplicated years from when there were multiple burns in a watershed. I checked this F2023, and there were no issues with discrepencies in if the watershed was burned that year. 
 
 
@@ -101,7 +101,7 @@ pvc <- pvc %>%
                               CoverClass == 2 ~3.5,
                               CoverClass == 1 ~0.5))
 
-# Replacing watershed designtations for reversal watersheds
+# Replacing watershed designations for reversal watersheds
 pvc$Watershed[pvc$Watershed == "020a"] = "r01a"
 pvc$Watershed[pvc$Watershed == "001a"] = "r20a"
 pvc$Watershed[pvc$Watershed == "020d"] = "r01b"
@@ -116,15 +116,15 @@ pvc <- pvc %>%
       Watershed %in% c("n01b", "n04d", "n20b", "n02a", "n02b", "n04a", "n20a", "n01a") ~ "bison"),
     
     fri = case_when( # add burning frequency
-      Watershed %in% c("001d", "r01b", "00wb", "0spa", "0spb", "00fa", "00fb", "00wa", "0sua", "0sub", "r01a", "n01b", "n01a", "c01a", "c1sb") ~ 1,
-      Watershed %in% c("002c", "002d", "n02a", "n02b") ~ 2,
+      Watershed %in% c("001d", "r01b", "00wb", "0spa", "0spb", "00fa", "00fb", "00wa", "0sua",  "r01a", "n01b", "n01a", "c01a", "c1sb") ~ 1,
+      Watershed %in% c("002c", "002d", "n02a", "n02b","0sub") ~ 2,
       Watershed %in% c("c03a", "c03b", "c03c", "c3sa", "c3sb", "c3sc") ~ 3,
       Watershed %in% c("004b", "004a", "004f", "n04d", "n04a") ~ 4,
       Watershed %in% c("r20b", "020b", "r20a", "n20b", "n20a") ~ 20)) %>% 
   unite(unq_plot_yr, c(Watershed, SoilType, Transect, Plot, Year), remove = F) %>%  # unique plot ID
   unite(unq_plot, c(Watershed, SoilType, Transect, Plot), remove = F) %>% 
   inner_join(sp_list, by = "SpeCode") %>%  # add species meta-data
-  left_join(select(burn_dat, watershed, year, burned, not_burned, years_since_last_burn), by = c("Watershed" = "watershed", "Year" = "year")) %>%  # add burn history
+  left_join(dplyr::select(burn_dat, watershed, year, burned, not_burned, years_since_last_burn), by = c("Watershed" = "watershed", "Year" = "year")) %>%  # add burn history
   group_by(unq_plot, Year, species) %>% 
   dplyr::slice_max(order_by = CoverClass, n = 1, with_ties = F) %>%  # !!! important: if there are multiple observations in a year, pick the higher CC value
   ungroup()
@@ -173,7 +173,7 @@ pvc <- pvc %>%
 
 pvc_long <- pvc %>% 
   # add blank rows for each species for each plot
-  select(unq_plot, Year, Watershed, SoilType, Transect, Plot, species, CoverClass) %>%  # trim down data
+  dplyr::select(unq_plot, Year, Watershed, SoilType, Transect, Plot, species, CoverClass) %>%  # trim down data
   complete(Year, Watershed, SoilType, Transect, Plot, species, fill = list(CoverClass = 0, Midpoint = 0)) %>%  # fill new observation data with 0
   unite(unq_plot, c(Watershed, SoilType, Transect, Plot), remove = F) %>%   # add back unique plot ID
   group_by(Watershed, species) %>%  # remove observations when plant has not been observed in watershed
@@ -192,7 +192,7 @@ pvc_long <- pvc %>%
          midpoint_previous = lag(midpoint, order_by = Year)
          ) %>% 
   # add back meta data
-  left_join(select(burn_dat, watershed, year, burned, not_burned, years_since_last_burn), by = c("Watershed" = "watershed", "Year" = "year")) %>%  # add burn history
+  left_join(dplyr::select(burn_dat, watershed, year, burned, not_burned, years_since_last_burn), by = c("Watershed" = "watershed", "Year" = "year")) %>%  # add burn history
   mutate(
     grazing = case_when( # add grazing 
       Watershed %in% c("r20b", "001d", "004b", "020b", "002c", "002d", "004a", "004f", "r01b", "00wb", "0spa", "0spb", "00fa", "00fb", "00wa", "0sua", "0sub", "r20a", "r01a") ~ "ungrazed",
@@ -203,12 +203,12 @@ pvc_long <- pvc %>%
     cattle = case_when(Watershed %in% c("c01a", "c03a", "c03b", "c03c", "c3sa", "c3sb", "c3sc", "c1sb") ~ 1, # have a cattle specific column (which has been filtered out above)
                       .default = 0),
     fri = case_when( # add burning frequency
-      Watershed %in% c("001d", "r01b", "00wb", "0spa", "0spb", "00fa", "00fb", "00wa", "0sua", "0sub", "r01a", "n01b", "n01a", "c01a", "c1sb") ~ 1,
-      Watershed %in% c("002c", "002d", "n02a", "n02b") ~ 2,
+      Watershed %in% c("001d", "r01b", "00wb", "0spa", "0spb", "00fa", "00fb", "00wa", "0sua", "r01a", "n01b", "n01a", "c01a", "c1sb") ~ 1,
+      Watershed %in% c("002c", "002d", "n02a", "n02b", "0sub") ~ 2,
       Watershed %in% c("c03a", "c03b", "c03c", "c3sa", "c3sb", "c3sc") ~ 3,
       Watershed %in% c("004b", "004a", "004f", "n04d", "n04a") ~ 4,
       Watershed %in% c("r20b", "020b", "r20a", "n20b", "n20a") ~ 20))  %>% 
-  left_join(select(sp_list, species, family, GrowthCode, FuncGroup, origin)) %>% # add species meta-data
+  left_join(dplyr::select(sp_list, species, family, GrowthCode, FuncGroup, origin)) %>% # add species meta-data
   rename_with(tolower) %>% 
   mutate(soiltype = case_when(soiltype == "t" ~ "tu", # fix r reading soil types as logicals
                        soiltype == "f" ~ "fl"),
@@ -323,79 +323,12 @@ spei.annual <-
             spei12.sd = sd(spei12.z))
 
 
-# Add grasshopper data ----------------------------------------------------
-# Konza grasshopper data: 
-# http://lter.konza.ksu.edu/content/cgr02-sweep-sampling-grasshoppers-konza-prairie-lter-watersheds
-grasshopper_dat2 <- read_csv("./data/CGR023.csv") %>%  # bison. CGR023:  This dataset is the age and sex of the listed species.  All 10 bags are combined for this dataset.
-  rename_with(tolower) %>%  # standardize col name formats
-  mutate(watershed = tolower(watershed), # make sure all watersheds are lowercase
-         species = str_to_sentence(species), # fix capitalization differences
-         species = case_when( # species names are a hot mess. NOTE: dont use 'specode' to identify grasshopper species, as there are many errors.
-           species == "Ageneotett deorum" ~ "Ageneotettix deorum",
-           species ==  "Arphia species"  ~  "Arphia spp.",
-           species == "Brachystol magna" ~ "Brachystola magna",
-           species == "Schistocer lineata" ~ "Schistocerca lineata",
-           species == "Paratylotr brunneri" ~ "Paratylotropidia brunneri",
-           species == "Paratylota brunneri" ~ "Paratylotropidia brunneri", 
-           species == "Campylacan olivacea" ~ "Campylacantha olivacea",
-           species == "Hesperotet speciosus" ~ "Hesperotettix speciosus",
-           species == "Hesperotet viridis" ~ "Hesperotettix viridis",
-           species == "Hesperotet spp." ~ "Hesperotettix spp.",
-           species == "Hesperotet species" ~ "Hesperotettix spp.",
-           species == "Phoetaliot nebrascen" ~ "Phoetaliotes nebrascensis",
-           species == "Melanoplus sanguinip" ~ "Melanoplus sanguinipes",
-           species == "Melanoplus femurrubr" ~ "Melanoplus femurrubrum",
-           species == "Melanoplus different" ~ "Melanoplus differentialis",
-           species == "Melanoplus bivittatu" ~ "Melanoplus bivittatus",
-           species == "Melanoplus species" ~ "Melanoplus spp.",
-           species == "Syrbula admirabil" ~ "Syrbula admirabilis",
-           species == "Mermiria bivitatta" ~ "Mermiria bivittata",
-           species == "Pseudopoma brachypte" ~ "Pseuodopomala brachyptera",
-           species == "Boopedon auriventr" ~ "Boopedon auriventris",
-           species == "Mermiria species" ~ "Mermiria spp.",
-           species == "Chortophag viridifas" ~ "Chortophaga viridifasciata",
-           species == "Arphia xanthopte" ~ "Arphia xanthoptera",
-           species == "Hadrotetti trifascia" ~ "Hadrotettix trifasciatus",
-           species == "Hippiscus rugosus" ~ "Hippiscus ocelote",
-           species == "Pardalopho haldemani" ~ "Pardalophora haldemani",
-           species == "Arphia species" ~ "Arphia spp.",
-           species == "Schistocer obscura" ~ "Schistocerca obscura",
-           species == "Encoptolop sordidus" ~ "Encoptolophus sordidus",
-           species == "Melanoplus angustipe" ~ "Melanoplus angustipennis",
-           species == "Chortophag viridifas" ~ "Chortophaga viridifasciata",
-           species == "Xanthippus corallipe" ~ "Xanthippus corallipes",
-           species == "Encoptolop subgracilis" ~ "Encoptolophus subgracilis",
-           species == "Pardalopho spp." ~ "Pardalophora spp.",
-           species == "Pardalphor spp." ~ "Pardalophora spp.",
-           species == "Encoptolp spp." ~ "Encoptolphus spp.",
-           species == "Oedipodinae" ~ "Oedipodinae spp.",
-           TRUE ~ species)   # fix spelling errors
-  ) 
-
-# remove non-acridid species, as these were accounted for starting in 2014
-non_acridid_genera <- c("Oecanthus", "Tettigoniidae", "Gryllidae",
-                        "Scudderia", "Orchelimum", "Neoconocephalus",
-                        "Arethaea", "Amblycorypha", "Pediodectes", "Tettigidea")
-grasshopper_dat2 <- grasshopper_dat2 %>% 
-  filter(!str_detect(species, paste0("^(", paste(non_acridid_genera, collapse = "|"), ")")))
-
-
-# add up grasshoppers over species and year
-grasshopper_dat <- 
-  grasshopper_dat2 %>% 
-  group_by(recyear, watershed) %>% 
-  summarise(n_grasshop = sum(total, na.rm = T)/n_distinct(repsite)) %>%  # divide number of grasshoppers by sampling effort in that watershed. Only a couple years was there uneven sampling in a watershed. 
-  group_by(watershed) %>% 
-  mutate(n_grasshop_previous = lag(n_grasshop, order_by = recyear)) %>% 
-  rename(year = recyear) # match with pvc
-
 
 # merge datasets ----------------------------------------------------------
 dat_all <- pvc_long %>% 
   left_join(clim_dat) %>% 
-  left_join(select(
+  left_join(dplyr::select(
     rename(spei.annual, spei = spei12.mean), census_year, spei)) %>% 
-  left_join(grasshopper_dat) %>% 
   mutate(across(c(year, watershed, transect, plot, species, midpoint, midpoint_previous, burned, not_burned, grazing, cattle, bison, fri, family, growthcode, funcgroup, origin, census_year), as.factor)) # make sure everything is in the right format
 
 write_csv(dat_all, "./output/1_dat-all.csv")

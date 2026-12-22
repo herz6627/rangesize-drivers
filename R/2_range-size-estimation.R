@@ -64,7 +64,16 @@ for (i in 1:length(konzaSpList)) {
 write.csv(konzaSpList, file= "./output/2_GBIF_species_names.csv")
 
 
-# This section is much faster---
+# This section is much faster---------
+
+library(CoordinateCleaner)
+library(beepr) # convenient beep when done running
+library(raster)
+library(ridigbio)
+library(spocc)
+library(taxize)
+library(sf)
+library(tidyverse)
 # make vector of packages needed
 packages_needed <- c("rgbif", "dplyr", "CoordinateCleaner", "sp", "tidyverse", "tidyr", 
                      "raster", "ggplot2", "maps","stringr", "adehabitatHR")
@@ -169,7 +178,7 @@ good_species_names <- all_areas$V1[good_species] # gives the names of all the "g
 all_areas <- all_areas[-which(all_areas$V1 == "Euphorbia spp."),]
 all_areas <- all_areas[!is.na(all_areas$V1),]
 all_areas <- all_areas[-which(all_areas$V1 == "Cyperus x mesochorus"),] # removing hybrid now
-all_areas <- all_areas[-which(all_areas$V1 == "Lespedeza × manniana"),] # removing hybrid now
+all_areas <- all_areas[-which(all_areas$V1 == "Lespedeza x manniana"),] # removing hybrid now
 
 write.csv(good_species_names, file= "./output/2_good_species.csv")
 write.csv(all_areas, file= "./output/2_range-size-df.csv")
